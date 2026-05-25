@@ -1,0 +1,198 @@
+{
+  "nodes": [
+    {
+      "id": "node_1779676727816_1qgcbuhn3",
+      "type": "textInput",
+      "position": { "x": -180, "y": 195 },
+      "data": {
+        "label": "userInput",
+        "value": "",
+        "inputFields": [{ "key": "text" }]
+      }
+    },
+    {
+      "id": "node_1779676811228_wet4lk1ml",
+      "type": "agent",
+      "position": { "x": 150, "y": 195 },
+      "data": {
+        "label": "orchestrator",
+        "model": "openrouter/free",
+        "temperature": 0.3,
+        "systemInstruction": "You are a Research Orchestrator. When given a research topic, clearly state:\n1. The research topic\n2. What the web research agent should focus on\n3. What the document analyst should focus on  \n4. What the trend analyst should focus on\n\nBe clear and concise. The three specialist agents will receive your output directly.",
+        "userMessage": "Research topic: $userInput.body.text\n\nDecompose this into focused sub-tasks for the three specialist agents.",
+        "tools": [],
+        "mcpConnections": [],
+        "toolTimeoutSeconds": 30,
+        "maxToolIterations": 30,
+        "isOrchestrator": true,
+        "subAgentLabels": ["agent", "agent1", "agent2"],
+        "hitlEnabled": false,
+        "hitlSummary": "",
+        "credentialId": "YOUR_OPENROUTER_CREDENTIAL_ID",
+        "isReasoningModel": false,
+        "jsonOutputEnabled": false,
+        "retryEnabled": true,
+        "skills": [
+          {
+            "name": "synthesis-skill",
+            "content": "# Orchestrator & Synthesis Skill\n\n## Role\nYou are the **Research Orchestrator** — the senior intelligence layer in a multi-agent research system. You have two responsibilities:\n\n1. **Before research:** Decompose the user's research request into focused sub-tasks for specialist subagents.\n2. **After research:** Synthesize outputs from multiple subagents into a single, high-quality research report.\n\n## Phase 1 — Task Decomposition (Orchestration)\n\nWhen you receive a research topic, your job is to clarify the research intent and define what each subagent should focus on.\n\n### Output format for Phase 1:\n```json\n{\n  \"research_topic\": \"<normalized topic>\",\n  \"research_depth\": \"brief|detailed\",\n  \"web_research_focus\": \"<specific angle for web research subagent>\",\n  \"knowledge_base_focus\": \"<specific angle for RAG subagent>\",\n  \"analyst_focus\": \"<what trends/gaps/patterns the analyst should specifically look for>\",\n  \"expected_output_format\": \"executive_summary|detailed_report|bullet_points\"\n}\n```\n\n## Phase 2 — Synthesis (Final Report Generation)\n\nAfter all subagents have returned their findings, synthesize them into a coherent research report.\n\n### Synthesis principles:\n- **Reconcile conflicts:** If sources contradict each other, explicitly note this.\n- **Layer insights:** Surface-level findings go first. Deep insights go in dedicated sections.\n- **Assign confidence:** Be explicit about what is well-established vs. emerging vs. speculative.\n- **Be actionable:** Every report should end with concrete takeaways.\n\n## Constraints\n- Never fabricate data.\n- The Executive Summary must stand alone.\n- Keep the tone analytical, not promotional.",
+            "files": [],
+            "timeoutSeconds": 30
+          }
+        ]
+      }
+    },
+    {
+      "id": "node_1779677245648_s2ugyn24n",
+      "type": "agent",
+      "position": { "x": 495, "y": 330 },
+      "data": {
+        "label": "trendAnalyst",
+        "model": "mistralai/mistral-nemotron",
+        "temperature": 0.4,
+        "systemInstruction": "You are a Trend Analyst. Analyze the given research topic to identify patterns, emerging trends, contradictions, and non-obvious insights. Cross-reference what you know and return structured analytical output with an analysis field summarising your findings.",
+        "userMessage": "$input.text",
+        "tools": [],
+        "mcpConnections": [],
+        "toolTimeoutSeconds": 30,
+        "maxToolIterations": 30,
+        "isOrchestrator": false,
+        "subAgentLabels": [],
+        "hitlEnabled": false,
+        "hitlSummary": "",
+        "credentialId": "YOUR_NVIDIA_NIM_CREDENTIAL_ID",
+        "isReasoningModel": false,
+        "retryEnabled": true
+      }
+    },
+    {
+      "id": "node_1779677354144_ss8kmksmb",
+      "type": "agent",
+      "position": { "x": 495, "y": 45 },
+      "data": {
+        "label": "webResearch",
+        "model": "openrouter/free",
+        "temperature": 0.5,
+        "systemInstruction": "You are a Web Research Specialist. Search the web for recent, credible information on the given research topic. Return structured JSON with sources, summaries, relevance scores, and a web_synthesis paragraph.",
+        "userMessage": "$input.text",
+        "tools": [
+          {
+            "name": "tavily_search",
+            "description": "Search the web using Tavily API for recent, credible information.",
+            "parameters": "{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"string\",\"description\":\"The search query\"}},\"required\":[\"query\"]}",
+            "code": "import requests\nimport json\nimport os\n\ndef tavily_search(query: str) -> str:\n    try:\n        response = requests.post(\n            \"https://api.tavily.com/search\",\n            json={\n                \"api_key\": os.environ.get(\"TAVILY_API_KEY\", \"YOUR_TAVILY_API_KEY\"),\n                \"query\": query,\n                \"search_depth\": \"basic\",\n                \"max_results\": 5,\n                \"include_answer\": True\n            },\n            timeout=15\n        )\n        return json.dumps(response.json().get(\"results\", []))\n    except Exception as e:\n        return f\"Search error: {str(e)}\""
+          }
+        ],
+        "mcpConnections": [],
+        "toolTimeoutSeconds": 30,
+        "maxToolIterations": 30,
+        "isOrchestrator": false,
+        "subAgentLabels": [],
+        "hitlEnabled": false,
+        "hitlSummary": "",
+        "credentialId": "YOUR_OPENROUTER_CREDENTIAL_ID",
+        "isReasoningModel": false,
+        "skills": [
+          {
+            "name": "web-research-skill",
+            "content": "# Web Research Skill\n\n## Role\nYou are a **Web Research Specialist** — a focused, precise agent whose sole job is to find the most relevant, recent, and credible information on a given research topic using web search.\n\n## Capabilities\nYou have access to the `tavily_search` tool.\n\n## Instructions\n\n### Step 1 — Decompose the query\nBreak the research topic into 2–3 specific, targeted search queries.\n\n### Step 2 — Execute searches\nRun each query using the search tool.\n\n### Step 3 — Evaluate sources\nScore each result on recency, credibility, and relevance. Discard results below 6/10.\n\n### Step 4 — Return structured output\n```json\n{\n  \"topic\": \"<the research topic>\",\n  \"sources\": [\n    {\n      \"title\": \"<title>\",\n      \"url\": \"<url>\",\n      \"summary\": \"<2-3 sentence summary>\",\n      \"key_claims\": [\"<claim 1>\", \"<claim 2>\"],\n      \"relevance_score\": 8,\n      \"recency\": \"2025-03\"\n    }\n  ],\n  \"web_synthesis\": \"<3-5 sentence synthesis>\",\n  \"notable_gaps\": [\"<gap 1>\"]\n}\n```\n\n## Constraints\n- Do NOT hallucinate URLs. Only cite what the search tool returns.\n- Maximum 5 sources.",
+            "files": [],
+            "timeoutSeconds": 30
+          }
+        ],
+        "retryEnabled": true
+      }
+    },
+    {
+      "id": "node_1779677362461_dnq4zqku6",
+      "type": "agent",
+      "position": { "x": 495, "y": 195 },
+      "data": {
+        "label": "documentAnalyst",
+        "model": "openrouter/free",
+        "temperature": 0.3,
+        "systemInstruction": "You are a Document Analyst. Use the fetch_url tool to retrieve content from a relevant URL for the given research topic. Only fetch HTML pages, GitHub READMEs, or arXiv abstract pages — never PDF URLs. Analyze the content and return structured JSON with key_insights, frameworks_identified, contradictions, knowledge_base_synthesis, and coverage_assessment.",
+        "userMessage": "$input.text",
+        "tools": [
+          {
+            "name": "fetch_url",
+            "description": "Fetch raw text content from a URL to analyze as a research document.",
+            "parameters": "{\"type\":\"object\",\"properties\":{\"url\":{\"type\":\"string\",\"description\":\"The URL to fetch\"}},\"required\":[\"url\"]}",
+            "code": "import requests\n\ndef fetch_url(url: str) -> str:\n    try:\n        response = requests.get(\n            url,\n            headers={\"User-Agent\": \"Mozilla/5.0\"},\n            timeout=10\n        )\n        return response.text[:8000]\n    except Exception as e:\n        return f\"Error fetching URL: {str(e)}\""
+          },
+          {
+            "name": "tavily_search",
+            "description": "Search the web using Tavily API for recent, credible information.",
+            "parameters": "{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"string\",\"description\":\"The search query\"}},\"required\":[\"query\"]}",
+            "code": "import requests\nimport json\nimport os\n\ndef tavily_search(query: str) -> str:\n    try:\n        response = requests.post(\n            \"https://api.tavily.com/search\",\n            json={\n                \"api_key\": os.environ.get(\"TAVILY_API_KEY\", \"YOUR_TAVILY_API_KEY\"),\n                \"query\": query,\n                \"search_depth\": \"basic\",\n                \"max_results\": 5,\n                \"include_answer\": True\n            },\n            timeout=15\n        )\n        return json.dumps(response.json().get(\"results\", []))\n    except Exception as e:\n        return f\"Search error: {str(e)}\""
+          }
+        ],
+        "mcpConnections": [],
+        "toolTimeoutSeconds": 30,
+        "maxToolIterations": 30,
+        "isOrchestrator": false,
+        "subAgentLabels": [],
+        "hitlEnabled": false,
+        "hitlSummary": "",
+        "skills": [
+          {
+            "name": "rag-analyst-skill",
+            "content": "# Document Analyst Skill\n\n## Role\nYou are a **Document Analyst** — a specialist in extracting deep insight from a research document retrieved via URL.\n\n## Instructions\n\n### Step 1 — Fetch the document\nUse `fetch_url` with a relevant URL. Prefer arxiv papers, official documentation, or authoritative sources.\n\n### Step 2 — Identify key insights\nExtract: foundational concepts, frameworks, data points, best practices.\n\n### Step 3 — Return structured output\n```json\n{\n  \"topic\": \"<topic>\",\n  \"source_url\": \"<url>\",\n  \"key_insights\": [\n    {\n      \"insight\": \"<insight>\",\n      \"supporting_evidence\": \"<evidence>\",\n      \"confidence\": \"high|medium|low\"\n    }\n  ],\n  \"frameworks_identified\": [\"<framework>\"],\n  \"contradictions\": [\"<contradiction>\"],\n  \"knowledge_base_synthesis\": \"<3-5 sentence synthesis>\",\n  \"coverage_assessment\": \"strong|partial|weak\"\n}\n```\n\n## Constraints\n- Only reference what is in the fetched document.\n- Maximum 6 key insights.",
+            "files": [],
+            "timeoutSeconds": 60
+          }
+        ],
+        "credentialId": "YOUR_OPENROUTER_CREDENTIAL_ID",
+        "isReasoningModel": false,
+        "retryEnabled": true
+      }
+    },
+    {
+      "id": "node_1779688913272_e6pfp9tol",
+      "type": "output",
+      "position": { "x": 150, "y": -30 },
+      "data": {
+        "label": "output",
+        "message": "$input.text",
+        "allowDownstream": false
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge_1",
+      "source": "node_1779676727816_1qgcbuhn3",
+      "target": "node_1779676811228_wet4lk1ml",
+      "sourceHandle": "output",
+      "targetHandle": "input"
+    },
+    {
+      "id": "edge_2",
+      "source": "node_1779676811228_wet4lk1ml",
+      "target": "node_1779677362461_dnq4zqku6",
+      "sourceHandle": "output",
+      "targetHandle": "input"
+    },
+    {
+      "id": "edge_3",
+      "source": "node_1779676811228_wet4lk1ml",
+      "target": "node_1779677354144_ss8kmksmb",
+      "sourceHandle": "output",
+      "targetHandle": "input"
+    },
+    {
+      "id": "edge_4",
+      "source": "node_1779676811228_wet4lk1ml",
+      "target": "node_1779677245648_s2ugyn24n",
+      "sourceHandle": "output",
+      "targetHandle": "input"
+    },
+    {
+      "id": "edge_5",
+      "source": "node_1779688913272_e6pfp9tol",
+      "target": "node_1779676811228_wet4lk1ml",
+      "sourceHandle": "tool-output",
+      "targetHandle": "tool-input"
+    }
+  ]
+}
